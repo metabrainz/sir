@@ -602,6 +602,86 @@ class IndexingTestCase(unittest.TestCase):
                 'url': u'http://microsoft.fr',
                 'mbid': '9b3c5c67-572a-4822-82a3-bdd3f35cf153',
                 '_store': '<ns0:url xmlns:ns0="http://musicbrainz.org/ns/mmd-2.0#" id="9b3c5c67-572a-4822-82a3-bdd3f35cf153"><ns0:resource>http://microsoft.fr</ns0:resource></ns0:url>'
+            },
+            {
+                'targettype': 'area',
+                '_store': '<ns0:url xmlns:ns0="http://musicbrainz.org/ns/mmd-2.0#" id="1a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c16"><ns0:resource>http://sws.geonames.org/6255147/</ns0:resource><ns0:relation-list target-type="area"><ns0:relation type="geonames" type-id="c52f14c0-e9ac-4a8a-8f7a-c47328de168f"><ns0:direction>backward</ns0:direction><ns0:area id="5e9f0a1b-2c3d-4e4f-9a5b-6c7d8e9f0a20"><ns0:name>Test Area</ns0:name></ns0:area></ns0:relation></ns0:relation-list></ns0:url>',
+                'url': 'http://sws.geonames.org/6255147/',
+                'targetid': '5e9f0a1b-2c3d-4e4f-9a5b-6c7d8e9f0a20',
+                'mbid': '1a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c16',
+                'relationtype': 'geonames'
+            },
+            {
+                'targettype': 'event',
+                '_store': '<ns0:url xmlns:ns0="http://musicbrainz.org/ns/mmd-2.0#" id="4d2e3f5a-7b8c-4d9e-8f1a-3b4c5d6e7f09"><ns0:resource>https://www.setlist.fm/setlist/foo-fighters/2014/house-of-blues-new-orleans-la-13cda5b1.html</ns0:resource><ns0:relation-list target-type="event"><ns0:relation type="setlistfm" type-id="027fce0c-c621-4fd1-b728-1678ae08f280"><ns0:direction>backward</ns0:direction><ns0:event id="8b6c7d9e-1f2a-4b3c-8d5e-7f8a9b0c1d13"><ns0:name>Test Event</ns0:name><ns0:disambiguation>test event comment</ns0:disambiguation></ns0:event></ns0:relation></ns0:relation-list></ns0:url>',
+                'url': u'https://www.setlist.fm/setlist/foo-fighters/2014/house-of-blues-new-orleans-la-13cda5b1.html',
+                'targetid': '8b6c7d9e-1f2a-4b3c-8d5e-7f8a9b0c1d13',
+                'mbid': '4d2e3f5a-7b8c-4d9e-8f1a-3b4c5d6e7f09',
+                'relationtype': u'setlistfm'
+            },
+            {
+                'targettype': 'instrument',
+                '_store': '<ns0:url xmlns:ns0="http://musicbrainz.org/ns/mmd-2.0#" id="5e3f4a6b-8c9d-4e0f-9a2b-4c5d6e7f8a10"><ns0:resource>https://static.metabrainz.org/irombook/sitar/sitar.png</ns0:resource><ns0:relation-list target-type="instrument"><ns0:relation type="image" type-id="f64eacbd-1ea1-381e-9886-2cfb552b7d90"><ns0:direction>backward</ns0:direction><ns0:instrument id="9c7d8e0f-2a3b-4c4d-9e6f-8a9b0c1d2e14"><ns0:name>Test Instrument</ns0:name><ns0:disambiguation>test instrument comment</ns0:disambiguation></ns0:instrument></ns0:relation></ns0:relation-list></ns0:url>',
+                'url': u'https://static.metabrainz.org/irombook/sitar/sitar.png',
+                'targetid': '9c7d8e0f-2a3b-4c4d-9e6f-8a9b0c1d2e14',
+                'mbid': '5e3f4a6b-8c9d-4e0f-9a2b-4c5d6e7f8a10',
+                'relationtype': u'image'
+            },
+            {
+                'targettype': 'label',
+                '_store': '<ns0:url xmlns:ns0="http://musicbrainz.org/ns/mmd-2.0#" id="8e3f1c2d-5a6b-4c7d-9e0f-1a2b3c4d5e07"><ns0:resource>https://idiotsikker.bandcamp.com/</ns0:resource><ns0:relation-list target-type="label"><ns0:relation type="bandcamp" type-id="c535de4c-a112-4974-b138-5e0daa56eab5"><ns0:direction>backward</ns0:direction><ns0:label id="4f9e8d7c-6b5a-4c3d-8e2f-1a0b9c8d7e65"><ns0:name>Test Label</ns0:name><ns0:disambiguation>test label comment</ns0:disambiguation></ns0:label></ns0:relation></ns0:relation-list></ns0:url>',
+                'url': u'https://idiotsikker.bandcamp.com/',
+                'targetid': '4f9e8d7c-6b5a-4c3d-8e2f-1a0b9c8d7e65',
+                'mbid': '8e3f1c2d-5a6b-4c7d-9e0f-1a2b3c4d5e07',
+                'relationtype': u'bandcamp'
+            },
+            {
+                'targettype': 'place',
+                '_store': '<ns0:url xmlns:ns0="http://musicbrainz.org/ns/mmd-2.0#" id="2b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d17"><ns0:resource>https://www.songkick.com/venues/1141041</ns0:resource><ns0:relation-list target-type="place"><ns0:relation type="songkick" type-id="3eb58d3e-6f00-36a8-a115-3dad616b7391"><ns0:direction>backward</ns0:direction><ns0:place id="6f0a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b21"><ns0:name>Test Place</ns0:name><ns0:disambiguation>test place comment</ns0:disambiguation></ns0:place></ns0:relation></ns0:relation-list></ns0:url>',
+                'url': 'https://www.songkick.com/venues/1141041',
+                'targetid': '6f0a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b21',
+                'mbid': '2b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d17',
+                'relationtype': 'songkick'
+            },
+            {
+                'targettype': 'recording',
+                '_store': '<ns0:url xmlns:ns0="http://musicbrainz.org/ns/mmd-2.0#" id="3c7d8e9f-0a1b-4c2d-9e3f-4a5b6c7d8e18"><ns0:resource>http://www.deezer.com/track/3437226</ns0:resource><ns0:relation-list target-type="recording"><ns0:relation type="streaming music" type-id="7e41ef12-a124-4324-afdb-fdbae687a89c"><ns0:direction>backward</ns0:direction><ns0:recording id="7a1b2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c22"><ns0:title>Test Recording</ns0:title><ns0:disambiguation>test recording comment</ns0:disambiguation><ns0:video>true</ns0:video></ns0:recording></ns0:relation></ns0:relation-list></ns0:url>',
+                'url': 'http://www.deezer.com/track/3437226',
+                'targetid': '7a1b2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c22',
+                'mbid': '3c7d8e9f-0a1b-4c2d-9e3f-4a5b6c7d8e18',
+                'relationtype': 'streaming music'
+            },
+            {
+                'targettype': 'release',
+                '_store': '<ns0:url xmlns:ns0="http://musicbrainz.org/ns/mmd-2.0#" id="4d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f19"><ns0:resource>http://www.naxos.com/catalogue/item.asp?item_code=8.553162</ns0:resource><ns0:relation-list target-type="release"><ns0:relation type="discography entry" type-id="823656dd-0309-4247-b282-b92d287d59c5"><ns0:direction>backward</ns0:direction><ns0:release id="8b2c3d4e-5f6a-4b7c-8d8e-9f0a1b2c3d23"><ns0:title>Test Release</ns0:title><ns0:disambiguation>test release comment</ns0:disambiguation></ns0:release></ns0:relation></ns0:relation-list></ns0:url>',
+                'url': 'http://www.naxos.com/catalogue/item.asp?item_code=8.553162',
+                'targetid': '8b2c3d4e-5f6a-4b7c-8d8e-9f0a1b2c3d23',
+                'mbid': '4d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f19',
+                'relationtype': 'discography entry'
+            },
+            {
+                'targettype': 'release-group',
+                '_store': '<ns0:url xmlns:ns0="http://musicbrainz.org/ns/mmd-2.0#" id="2b5a4c4e-7f0e-4c6a-9a51-5b8f1e3d2a06"><ns0:resource>https://www.metacritic.com/music/the-record/boygenius</ns0:resource><ns0:relation-list target-type="release_group"><ns0:relation type="review" type-id="c3ac9c3b-f546-4d15-873f-b294d2c1b708"><ns0:direction>backward</ns0:direction><ns0:release-group id="6d4b0f3a-2c1e-4f5b-8a7d-9e0c1b2a3f46"><ns0:title>Test Release Group</ns0:title><ns0:disambiguation>test rg comment</ns0:disambiguation></ns0:release-group></ns0:relation></ns0:relation-list></ns0:url>',
+                'url': u'https://www.metacritic.com/music/the-record/boygenius',
+                'targetid': '6d4b0f3a-2c1e-4f5b-8a7d-9e0c1b2a3f46',
+                'mbid': '2b5a4c4e-7f0e-4c6a-9a51-5b8f1e3d2a06',
+                'relationtype': u'review'
+            },
+            {
+                'targettype': 'series',
+                '_store': '<ns0:url xmlns:ns0="http://musicbrainz.org/ns/mmd-2.0#" id="3c1d2e4f-6a7b-4c8d-9e0f-2a3b4c5d6e08"><ns0:resource>https://soundcloud.com/glastonburyofficial</ns0:resource><ns0:relation-list target-type="series"><ns0:relation type="soundcloud" type-id="4789521b-57b9-4689-9644-46de63190f66"><ns0:direction>backward</ns0:direction><ns0:series id="7a5b6c8d-0e1f-4a2b-9c4d-6e7f8a9b0c12"><ns0:name>Test Series</ns0:name><ns0:disambiguation>test series comment</ns0:disambiguation></ns0:series></ns0:relation></ns0:relation-list></ns0:url>',
+                'url': u'https://soundcloud.com/glastonburyofficial',
+                'targetid': '7a5b6c8d-0e1f-4a2b-9c4d-6e7f8a9b0c12',
+                'mbid': '3c1d2e4f-6a7b-4c8d-9e0f-2a3b4c5d6e08',
+                'relationtype': u'soundcloud'
+            },
+            {
+                'targettype': 'work',
+                '_store': '<ns0:url xmlns:ns0="http://musicbrainz.org/ns/mmd-2.0#" id="6f4a5b7c-9d0e-4f1a-8b3c-5d6e7f8a9b11"><ns0:resource>https://imslp.org/wiki/Die_Zauberfl%C3%B6te,_K.620_(Mozart,_Wolfgang_Amadeus)</ns0:resource><ns0:relation-list target-type="work"><ns0:relation type="score" type-id="0cc8527e-ea40-40dd-b144-3b7588e759bf"><ns0:direction>forward</ns0:direction><ns0:work id="0d8e9f1a-3b4c-4d5e-8f7a-9b0c1d2e3f15"><ns0:title>Test Work</ns0:title><ns0:disambiguation>test work comment</ns0:disambiguation></ns0:work></ns0:relation></ns0:relation-list></ns0:url>',
+                'url': u'https://imslp.org/wiki/Die_Zauberfl%C3%B6te,_K.620_(Mozart,_Wolfgang_Amadeus)',
+                'targetid': '0d8e9f1a-3b4c-4d5e-8f7a-9b0c1d2e3f15',
+                'mbid': '6f4a5b7c-9d0e-4f1a-8b3c-5d6e7f8a9b11',
+                'relationtype': u'score'
             }
         ]
         self._test_index_entity("url", expected)
