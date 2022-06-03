@@ -590,6 +590,7 @@ SearchWork = E(modelext.CustomWork, [
                 "recording_links.link.attributes.attribute_type.name",
                 "recording_links.link.attributes.attribute_type.gid",
                 "recording_links.entity0.video",
+                "recording_links.entity0.comment",
                 "tags.count", "type.gid"]
 )
 
