@@ -214,6 +214,7 @@ SearchEvent = E(modelext.CustomEvent, [
                 "artist_links.link.attributes.attribute_type.gid",
                 "place_links.entity1.gid",
                 "place_links.entity1.name",
+                "place_links.entity1.comment",
                 "place_links.link.link_type.name",
                 "place_links.link.link_type.gid",
                 "place_links.link_order",
