@@ -667,19 +667,22 @@ def convert_release_from_track(obj):
     return release
 
 
-def convert_release_group_simple(obj, include_releases=False):
+def convert_release_group_simple(obj, include_releases=False,
+                                 include_type=True):
     """
     :type obj: :class:`mbdata.models.ReleaseGroup`
+    :param bool include_type: whether to convert the primary and secondary
+        types, which requires them to be loaded
     """
     rg = models.release_group(id=str(obj.gid), title=obj.name)
 
-    if obj.type is not None:
+    if include_type and obj.type is not None:
         rg.set_primary_type(convert_release_group_primary_type(obj.type))
         type_ = calculate_type(obj.type, obj.secondary_types)
         rg.set_type(type_.name)
         rg.set_type_id(str(type_.gid))
 
-    if len(obj.secondary_types) > 0:
+    if include_type and len(obj.secondary_types) > 0:
         rg.set_secondary_type_list(
             convert_secondary_type_list(obj.secondary_types))
 
@@ -690,6 +693,27 @@ def convert_release_group_simple(obj, include_releases=False):
         rg.set_disambiguation(obj.comment)
 
     return rg
+
+
+def convert_release_group_relation(obj):
+    """
+    :type obj: :class:`mbdata.models.LinkReleaseGroupURL`
+    """
+    relation = convert_relation(obj)
+    # The release group type is not loaded for URL relationships.
+    release_group = convert_release_group_simple(obj.release_group,
+                                                 include_type=False)
+    relation.set_release_group(release_group)
+    return relation
+
+
+def convert_release_group_relation_list(obj):
+    """
+    :type obj: :class:`[mbdata.models.LinkReleaseGroupURL]`
+    """
+    relation_list = models.relation_list(target_type="release_group")
+    [relation_list.add_relation(convert_release_group_relation(p)) for p in sort_relations(obj)]
+    return relation_list
 
 
 def convert_release_list_for_recordings(obj):
