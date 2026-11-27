@@ -82,15 +82,16 @@ class DatabaseReadRetryTest(TestCase):
         self.assertIsNot(sessions[0], sessions[1])
         self.wait.assert_called_once()
 
-    def test_query_error_is_retried_with_capped_backoff(self):
+    def test_reindex_aborts_after_capped_backoff_for_a_query_error(self):
         def fail_query(session, *args):
             session.scalar(text('SELECT 1 / 0'))
 
         with mock.patch.object(indexing, 'uniform', return_value=1), \
                 mock.patch.object(indexing, 'index_entity',
                                   side_effect=fail_query) as read:
-            with self.assertRaises(DataError):
+            with self.assertRaises(indexing.SIR_EXIT) as caught:
                 indexing._index_entity_process_wrapper(('recording', (1, 10), None))
+        self.assertIsInstance(caught.exception.__cause__, DataError)
         self.assertEqual(read.call_count, 7)
         self.assertEqual(self.wait.call_args_list,
                          [mock.call(s) for s in (3, 5, 9, 17, 33, 64)])

@@ -217,10 +217,11 @@ def _index_entity_process_wrapper(args, live=False):
         return _read_with_retry(read, *args)
     except SIR_EXIT:
         raise
-    except Exception:
+    except Exception as exc:
         logger.exception("Failed to import %s with id in bounds %s",
                          args[0], args[1])
-        raise
+        # The parent propagates SIR_EXIT after joining the workers.
+        raise SIR_EXIT(str(exc)) from exc
 
 
 def index_entity(session, entity_name, bounds, data_queue):
