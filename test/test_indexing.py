@@ -6,7 +6,7 @@ import pysolr
 import requests
 from pysolr import SolrError
 
-import sir.indexing
+from sir import indexing
 from sir.indexing import queue_to_solr, send_data_to_solr, FAILED
 
 
@@ -51,15 +51,9 @@ class SendDataToSolrTest(TestCase):
         self.assertTrue(FAILED.value)
 
 class LiveIndexFailTest(TestCase):
-    def setUp(self):
-        self.imp = sir.indexing._multiprocessed_import = mock.MagicMock()
-        FAILED.value = False
-        def set_flag_to_false(*args, **kwargs):
-            FAILED.value = True
-        self.imp.side_effect = set_flag_to_false
-
-    def test_error_raised(self):
-        self.assertFalse(FAILED.value)
-        with self.assertRaises(Exception):
-            sir.indexing.live_index(mock.MagicMock())
-        self.assertTrue(FAILED.value)
+    @mock.patch.object(indexing, '_multiprocessed_import')
+    def test_solr_add_failure_reaches_caller(self, run_import):
+        self.addCleanup(setattr, FAILED, 'value', False)
+        run_import.side_effect = lambda *args, **kwargs: setattr(FAILED, 'value', True)
+        with self.assertRaisesRegex(Exception, 'Post to Solr failed'):
+            indexing.live_index({'recording': [1]})
