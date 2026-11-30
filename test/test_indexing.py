@@ -12,6 +12,14 @@ from sir import config, indexing
 from sir.indexing import queue_to_solr, send_data_to_solr, FAILED
 
 
+class ReindexTest(TestCase):
+    @mock.patch("sir.indexing.util.check_solr_cores_version")
+    @mock.patch("sir.indexing._multiprocessed_import")
+    def test_id_range(self, mock_import, mock_check):
+        indexing.reindex({"entity_type": ["recording"], "start_id": 5, "end_id": 20})
+        mock_import.assert_called_once_with(["recording"], start_id=5, end_id=20)
+
+
 class QueueToSolrTest(TestCase):
     def setUp(self):
         self.queue = Queue()

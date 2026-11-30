@@ -38,7 +38,8 @@ def reindex(args):
 
     If no types are specified, all known entities will be reindexed.
 
-    :param args: A dictionary with a key named ``entities``.
+    :param args: A dictionary with ``entity_type`` and optional ``start_id``
+        (inclusive) and ``end_id`` (exclusive).
     :type args: dict
     """
 
@@ -61,7 +62,8 @@ def reindex(args):
         logger.error(exc)
         return
 
-    _multiprocessed_import(entities)
+    _multiprocessed_import(entities, start_id=args.get("start_id"),
+                           end_id=args.get("end_id"))
 
 
 def live_index(entities):
@@ -86,14 +88,15 @@ def live_index(entities):
         raise Exception('Post to Solr failed. Requeueing all pending messages for retry.')
 
 
-def _multiprocessed_import(entity_names, live=False, entities=None):
+def _multiprocessed_import(entity_names, live=False, entities=None,
+                           start_id=None, end_id=None):
     """
     Does the real work to import all entities with ``entity_name`` in multiple
     processes via the :mod:`multiprocessing` module.
 
     When ``live`` is True, it means, we are live indexing documents with ids in the
-    ``entities`` dict, otherwise it reindexes the entire table for entities in
-    ``entity_names``.
+    ``entities`` dict, otherwise it reindexes the requested ID range for each
+    entity type in ``entity_names``.
 
     :param entity_names:
     :type entity_names: [str]
@@ -145,8 +148,10 @@ def _multiprocessed_import(entity_names, live=False, entities=None):
                                                 entity_data_queue))
         else:
             with util.db_session_ctx(db_session) as session:
-                for bounds in querying.iter_bounds(session, SCHEMA[e].model,
-                                                   query_batch_size, importlimit):
+                for bounds in querying.iter_bounds(
+                    session, SCHEMA[e].model, query_batch_size, importlimit,
+                    start_id=start_id, end_id=end_id,
+                ):
                     args = (e, bounds, entity_data_queue)
                     index_function_args.append(args)
 
