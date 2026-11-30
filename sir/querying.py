@@ -1,9 +1,9 @@
 # Copyright (c) 2014, 2015 Lukas Lalinsky, Wieland Hoffmann
 # License: MIT, see LICENSE for details
 import logging
+from itertools import pairwise
 
-
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm.attributes import InstrumentedAttribute
 from sqlalchemy.orm.interfaces import ONETOMANY, MANYTOONE
 from sqlalchemy.orm.properties import RelationshipProperty
@@ -88,45 +88,52 @@ def iterate_path_values(path, obj):
         yield getattr(obj, pathelem)
 
 
-def iter_bounds(db_session, model, batch_size, importlimit):
+def iter_bounds(db_session, model, batch_size, importlimit,
+                start_id=None, end_id=None):
     """
-    Return a list of (lower bound, upper bound) tuples which contain row ids to
-    iterate through a table in batches of ``batch_size``. If ``importlimit`` is
-    greater than zero, return only enough tuples to contain ``importlimit``
-    rows. The second element of the last tuple in the returned list may be
-    ``None``. This happens if the last batch will contain less than
-    ``batch_size`` rows.
+    Return half-open ID ranges covering the selected rows in batches of
+    ``batch_size``. A positive ``importlimit`` caps the number of selected
+    rows. An upper bound of ``None`` means the batch runs to the end of the
+    table.
 
     :param sqlalchemy.orm.session.Session db_session:
     :param model: A :ref:`declarative <sqla:declarative_toplevel>` class.
     :param int batch_size:
     :param int importlimit:
+    :param int start_id: Inclusive lower ID bound.
+    :param int end_id: Exclusive upper ID bound.
     :rtype: [(int, int)]
     """
-    subq = select(
+    numbered = select(
         model.id,
         func.row_number().over(order_by=model.id).label('rownum')
-    ).subquery()
-    q = select(subq.c.id)
-    if batch_size > 1:
-        q = q.filter(subq.c.rownum % batch_size == 1)
+    )
+    if start_id is not None:
+        numbered = numbered.where(model.id >= start_id)
+    if end_id is not None:
+        numbered = numbered.where(model.id < end_id)
+
+    subq = numbered.subquery()
+    rownum = subq.c.rownum
+    q = select(subq.c.id, rownum).order_by(subq.c.id)
     if importlimit:
-        q = q.filter(subq.c.rownum <= importlimit)
+        # Read the table maximum in the same snapshot as the batch starts.
+        max_id = select(func.max(model.id)).scalar_subquery().label('max_id')
+        q = q.add_columns(max_id).where(rownum <= importlimit + 1)
+    if batch_size > 1:
+        boundary = rownum % batch_size == 1
+        if importlimit:
+            boundary = or_(boundary, rownum == importlimit + 1)
+        q = q.where(boundary)
 
-    intervals = list(db_session.execute(q).all())
-    bounds = []
-
-    while intervals:
-        start = intervals.pop(0)[0]
-        if intervals:
-            end = intervals[0][0]
-        elif importlimit:
-            # If there's an importlimit, just add a noop bound. This way,
-            # :func:`sir.indexing.index_entity` doesn't require any
-            # information about the limit
-            end = start
-        else:
-            end = None
-        bounds.append((start, end))
-
-    return bounds
+    boundaries = []
+    for row in db_session.execute(q):
+        if importlimit:
+            if row.rownum > importlimit:
+                end_id = row.id
+                break
+            if end_id is None or end_id > row.max_id:
+                end_id = row.max_id + 1
+        boundaries.append(row.id)
+    boundaries.append(end_id)
+    return list(pairwise(boundaries))

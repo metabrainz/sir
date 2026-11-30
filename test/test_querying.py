@@ -3,8 +3,10 @@ from unittest import mock, TestCase
 
 from test import models
 from collections import defaultdict
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 from sqlalchemy.orm.properties import RelationshipProperty
-from sir.querying import iterate_path_values
+from sir.querying import iter_bounds, iterate_path_values
 from sir.schema.searchentities import defer_everything_but, merge_paths
 from sir.schema import generate_update_map, SCHEMA
 from sir.query_generation.paths import second_last_model_in_path
@@ -58,6 +60,57 @@ class IteratePathValuesTest(TestCase):
     def test_non_sqlalchemy_paths(self):
         res = list(iterate_path_values("__tablename__", self.c))
         self.assertEqual(res, [models.C.__tablename__])
+
+
+class IterBoundsTest(TestCase):
+    def setUp(self):
+        engine = create_engine("sqlite://")
+        self.addCleanup(engine.dispose)
+        models.C.__table__.create(engine)
+        self.session = Session(engine)
+        self.addCleanup(self.session.close)
+        self.session.add_all(models.C(id=i) for i in (2, 5, 8, 13, 20, 31))
+        self.session.flush()
+
+    def bounds(self, batch_size=2, importlimit=0, **kwargs):
+        return iter_bounds(self.session, models.C, batch_size, importlimit, **kwargs)
+
+    def test_unbounded(self):
+        self.assertEqual(self.bounds(), [(2, 8), (8, 20), (20, None)])
+
+    def test_start_in_gap(self):
+        self.assertEqual(self.bounds(start_id=4), [(5, 13), (13, 31), (31, None)])
+
+    def test_end_only(self):
+        self.assertEqual(self.bounds(end_id=13), [(2, 8), (8, 13)])
+
+    def test_both_bounds(self):
+        self.assertEqual(self.bounds(start_id=5, end_id=20), [(5, 13), (13, 20)])
+
+    def test_empty_range(self):
+        self.assertEqual(self.bounds(start_id=9, end_id=13), [])
+        self.assertEqual(self.bounds(end_id=0), [])
+
+    def test_importlimit_counts_rows_from_start_id(self):
+        self.assertEqual(self.bounds(start_id=5, importlimit=2), [(5, 13)])
+        self.assertEqual(self.bounds(start_id=5, end_id=31, importlimit=3),
+                         [(5, 13), (13, 20)])
+        self.assertEqual(self.bounds(start_id=5, end_id=12, importlimit=3),
+                         [(5, 12)])
+        self.assertEqual(self.bounds(start_id=20, end_id=50, importlimit=2),
+                         [(20, 32)])
+
+    def test_limited_import_excludes_later_appends(self):
+        (lower, upper), = self.bounds(start_id=20, importlimit=2)
+        self.session.add(models.C(id=32))
+        rows = self.session.query(models.C.id).filter(models.C.id >= lower)
+        if upper is not None:
+            rows = rows.filter(models.C.id < upper)
+        self.assertEqual(rows.order_by(models.C.id).all(), [(20,), (31,)])
+
+    def test_single_row_batches(self):
+        self.assertEqual(self.bounds(batch_size=1, start_id=8, importlimit=2),
+                         [(8, 13), (13, 20)])
 
 
 class MergePathsTest(TestCase):

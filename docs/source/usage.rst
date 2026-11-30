@@ -11,6 +11,14 @@ command line interface which provides several subcommands:
    This subcommand allows reindexing data for specific or all entity types (see
    :ref:`import` for more information).
 
+   Use ``--start-id`` to include IDs at or above a value and ``--end-id`` to
+   exclude IDs at or above a value. Either bound can be used on its own.
+   The range applies to each selected entity type, and ``importlimit`` counts
+   rows within that range. To reindex recordings starting at database ID
+   12345678::
+
+      python -m sir reindex --entity-type recording --start-id 12345678
+
 .. option:: setup
 
    This subcommand sets up the `sir` schema used to store messages.

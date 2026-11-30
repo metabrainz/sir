@@ -148,6 +148,10 @@ def main():
     reindex_parser.add_argument('--entity-type', action='append',
                                 help="Which entity types to index.",
                                 choices=SCHEMA.keys())
+    reindex_parser.add_argument('--start-id', type=int,
+                                help="Lowest database ID to index (inclusive).")
+    reindex_parser.add_argument('--end-id', type=int,
+                                help="Upper database ID bound (exclusive).")
 
     live_parser = subparsers.add_parser(
         "live",
