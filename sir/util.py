@@ -88,8 +88,8 @@ def get_requests_session():
     retry_strategy = Retry(
         total=config.CFG.getint("solr", "retries", fallback=3),
         status_forcelist=[429, 500, 502, 503, 504],
-        allowed_methods=["HEAD", "GET", "OPTIONS"],
-        backoff_factor=config.CFG.getint("solr", "backoff_factor", fallback=1),
+        allowed_methods={"HEAD", "GET", "OPTIONS"},
+        backoff_factor=config.CFG.getfloat("solr", "backoff_factor", fallback=1.0),
     )
     adapter = HTTPAdapter(max_retries=retry_strategy)
     http = requests.Session()
