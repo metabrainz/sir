@@ -112,7 +112,7 @@ def solr_connection(core):
     core_uri = solr_uri + "/" + core
     ping_uri = core_uri + "/admin/ping"
 
-    session = requests.Session()
+    session = get_requests_session()
 
     logger.debug("Setting up a connection to %s", solr_uri)
     logger.debug("Pinging %s", ping_uri)
