@@ -25,7 +25,7 @@ def _disconnected_reader(job, live):
     error = OperationalError(None, None, PGOperationalError("connection lost"),
                              connection_invalidated=True)
     with mock.patch.object(indexing, 'live_index_entity', side_effect=error), \
-            mock.patch.object(indexing, 'time'):
+            mock.patch.object(indexing, '_sleep'):
         return _index_entity_process_wrapper(job, live)
 
 

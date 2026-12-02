@@ -29,6 +29,7 @@ PROCESS_FLAG = multiprocessing.Value(c_bool, True)
 FAILED = multiprocessing.Value(c_bool, False)
 STOP = None
 _DB_RETRY_DELAYS = (2, 4, 8, 16, 32, 64)
+_SLEEP_SLICE = 0.5
 
 
 def reindex(args):
@@ -177,6 +178,19 @@ def _multiprocessed_import(entity_names, live=False, entities=None):
     pool.join()
 
 
+def _sleep(seconds):
+    """
+    Sleep for ``seconds``, waking up early to raise :class:`SIR_EXIT` once
+    the parent clears ``PROCESS_FLAG``. Workers don't get SIGTERM themselves,
+    so this is how a ``docker stop`` reaches a worker in a retry delay.
+    """
+    end = time.monotonic() + seconds
+    while (left := end - time.monotonic()) > 0:
+        if not PROCESS_FLAG.value:
+            raise SIR_EXIT
+        time.sleep(min(_SLEEP_SLICE, left))
+
+
 def _read_with_retry(read, entity, *args):
     """Retry a failed database read in a fresh session."""
     engine = util.engine()
@@ -194,7 +208,7 @@ def _read_with_retry(read, entity, *args):
                            entity, exc.orig, delay)
         finally:
             engine.dispose()
-        time.sleep(delay)
+        _sleep(delay)
 
 
 def _index_entity_process_wrapper(args, live=False):

@@ -64,7 +64,7 @@ class LiveIndexFailTest(TestCase):
 class DatabaseReadRetryTest(TestCase):
     def setUp(self):
         config.read_config()
-        self.wait = self.enterContext(mock.patch.object(indexing, 'time')).sleep
+        self.wait = self.enterContext(mock.patch.object(indexing, '_sleep'))
 
     def test_live_worker_recovers_from_a_dropped_connection(self):
         sessions = []
@@ -101,3 +101,24 @@ class DatabaseReadRetryTest(TestCase):
         with self.assertRaisesRegex(ValueError, 'invalid document'):
             indexing._read_with_retry(read, 'recording')
         read.assert_called_once()
+
+
+class InterruptibleSleepTest(TestCase):
+    def setUp(self):
+        self.addCleanup(setattr, indexing.PROCESS_FLAG, 'value', True)
+
+    def test_sleeps_in_slices(self):
+        with mock.patch.object(indexing.time, 'sleep') as sleep:
+            indexing._sleep(indexing._SLEEP_SLICE * 2 + 0.1)
+        self.assertGreaterEqual(sleep.call_count, 3)
+        self.assertTrue(all(c.args[0] <= indexing._SLEEP_SLICE
+                            for c in sleep.call_args_list))
+
+    def test_raises_when_flag_cleared_during_sleep(self):
+        def stop(_):
+            indexing.PROCESS_FLAG.value = False
+
+        with mock.patch.object(indexing.time, 'sleep', side_effect=stop) as sleep:
+            with self.assertRaises(indexing.SIR_EXIT):
+                indexing._sleep(60)
+        sleep.assert_called_once()
