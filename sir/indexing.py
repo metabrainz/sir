@@ -13,7 +13,7 @@ from configparser import NoOptionError
 from functools import partial
 from logging import getLogger, DEBUG, INFO
 from sqlalchemy import and_
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError
 from sqlalchemy.orm import Session
 from .util import SIR_EXIT
 from ctypes import c_bool
@@ -178,6 +178,16 @@ def _multiprocessed_import(entity_names, live=False, entities=None):
     pool.join()
 
 
+def _is_transient(exc):
+    """
+    Whether retrying could help. Connection, server and authentication errors
+    are, while data and query errors (bad SQL, constraint or type problems)
+    fail the same way every time.
+    """
+    return exc.connection_invalidated or isinstance(
+        exc, (OperationalError, InterfaceError))
+
+
 def _sleep(seconds):
     """
     Sleep for ``seconds``, waking up early to raise :class:`SIR_EXIT` once
@@ -201,7 +211,7 @@ def _read_with_retry(read, entity, *args):
             with Session(engine) as session:
                 return read(session, entity, *args)
         except DBAPIError as exc:
-            if delay is None:
+            if delay is None or not _is_transient(exc):
                 raise
             delay = min(delay + uniform(0, 1), _DB_RETRY_DELAYS[-1])
             logger.warning("Database read for %s failed: %s. Retrying in %.1fs.",
