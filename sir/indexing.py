@@ -13,7 +13,7 @@ from configparser import NoOptionError
 from functools import partial
 from logging import getLogger, DEBUG, INFO
 from sqlalchemy import and_
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError
 from sqlalchemy.orm import Session
 from .util import SIR_EXIT
 from ctypes import c_bool
@@ -29,6 +29,7 @@ PROCESS_FLAG = multiprocessing.Value(c_bool, True)
 FAILED = multiprocessing.Value(c_bool, False)
 STOP = None
 _DB_RETRY_DELAYS = (2, 4, 8, 16, 32, 64)
+_SLEEP_SLICE = 0.5
 
 
 def reindex(args):
@@ -177,6 +178,29 @@ def _multiprocessed_import(entity_names, live=False, entities=None):
     pool.join()
 
 
+def _is_transient(exc):
+    """
+    Whether retrying could help. Connection, server and authentication errors
+    are, while data and query errors (bad SQL, constraint or type problems)
+    fail the same way every time.
+    """
+    return exc.connection_invalidated or isinstance(
+        exc, (OperationalError, InterfaceError))
+
+
+def _sleep(seconds):
+    """
+    Sleep for ``seconds``, waking up early to raise :class:`SIR_EXIT` once
+    the parent clears ``PROCESS_FLAG``. Workers don't get SIGTERM themselves,
+    so this is how a ``docker stop`` reaches a worker in a retry delay.
+    """
+    end = time.monotonic() + seconds
+    while (left := end - time.monotonic()) > 0:
+        if not PROCESS_FLAG.value:
+            raise SIR_EXIT
+        time.sleep(min(_SLEEP_SLICE, left))
+
+
 def _read_with_retry(read, entity, *args):
     """Retry a failed database read in a fresh session."""
     engine = util.engine()
@@ -187,14 +211,14 @@ def _read_with_retry(read, entity, *args):
             with Session(engine) as session:
                 return read(session, entity, *args)
         except DBAPIError as exc:
-            if delay is None:
+            if delay is None or not _is_transient(exc):
                 raise
             delay = min(delay + uniform(0, 1), _DB_RETRY_DELAYS[-1])
             logger.warning("Database read for %s failed: %s. Retrying in %.1fs.",
                            entity, exc.orig, delay)
         finally:
             engine.dispose()
-        time.sleep(delay)
+        _sleep(delay)
 
 
 def _index_entity_process_wrapper(args, live=False):

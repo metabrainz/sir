@@ -6,7 +6,7 @@ import pysolr
 import requests
 from pysolr import SolrError
 from sqlalchemy import text
-from sqlalchemy.exc import DataError
+from sqlalchemy.exc import DataError, OperationalError
 
 from sir import config, indexing
 from sir.indexing import queue_to_solr, send_data_to_solr, FAILED
@@ -64,7 +64,7 @@ class LiveIndexFailTest(TestCase):
 class DatabaseReadRetryTest(TestCase):
     def setUp(self):
         config.read_config()
-        self.wait = self.enterContext(mock.patch.object(indexing, 'time')).sleep
+        self.wait = self.enterContext(mock.patch.object(indexing, '_sleep'))
 
     def test_live_worker_recovers_from_a_dropped_connection(self):
         sessions = []
@@ -82,22 +82,56 @@ class DatabaseReadRetryTest(TestCase):
         self.assertIsNot(sessions[0], sessions[1])
         self.wait.assert_called_once()
 
-    def test_reindex_aborts_after_capped_backoff_for_a_query_error(self):
+    def test_reindex_aborts_after_capped_backoff_for_a_server_error(self):
         def fail_query(session, *args):
-            session.scalar(text('SELECT 1 / 0'))
+            session.scalar(text('SELECT 1'))
+            raise OperationalError('SELECT 1', None, Exception('server closed'))
 
         with mock.patch.object(indexing, 'uniform', return_value=1), \
                 mock.patch.object(indexing, 'index_entity',
                                   side_effect=fail_query) as read:
             with self.assertRaises(indexing.SIR_EXIT) as caught:
                 indexing._index_entity_process_wrapper(('recording', (1, 10), None))
-        self.assertIsInstance(caught.exception.__cause__, DataError)
+        self.assertIsInstance(caught.exception.__cause__, OperationalError)
         self.assertEqual(read.call_count, 7)
         self.assertEqual(self.wait.call_args_list,
                          [mock.call(s) for s in (3, 5, 9, 17, 33, 64)])
+
+    def test_query_error_is_not_retried(self):
+        def fail_query(session, *args):
+            session.scalar(text('SELECT 1 / 0'))
+
+        with mock.patch.object(indexing, 'index_entity',
+                               side_effect=fail_query) as read:
+            with self.assertRaises(indexing.SIR_EXIT) as caught:
+                indexing._index_entity_process_wrapper(('recording', (1, 10), None))
+        self.assertIsInstance(caught.exception.__cause__, DataError)
+        read.assert_called_once()
+        self.wait.assert_not_called()
 
     def test_application_error_propagates_immediately(self):
         read = mock.Mock(side_effect=ValueError('invalid document'))
         with self.assertRaisesRegex(ValueError, 'invalid document'):
             indexing._read_with_retry(read, 'recording')
         read.assert_called_once()
+
+
+class InterruptibleSleepTest(TestCase):
+    def setUp(self):
+        self.addCleanup(setattr, indexing.PROCESS_FLAG, 'value', True)
+
+    def test_sleeps_in_slices(self):
+        with mock.patch.object(indexing.time, 'sleep') as sleep:
+            indexing._sleep(indexing._SLEEP_SLICE * 2 + 0.1)
+        self.assertGreaterEqual(sleep.call_count, 3)
+        self.assertTrue(all(c.args[0] <= indexing._SLEEP_SLICE
+                            for c in sleep.call_args_list))
+
+    def test_raises_when_flag_cleared_during_sleep(self):
+        def stop(_):
+            indexing.PROCESS_FLAG.value = False
+
+        with mock.patch.object(indexing.time, 'sleep', side_effect=stop) as sleep:
+            with self.assertRaises(indexing.SIR_EXIT):
+                indexing._sleep(60)
+        sleep.assert_called_once()
