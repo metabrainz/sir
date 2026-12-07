@@ -53,6 +53,12 @@ class IndexingTestCase(unittest.TestCase):
         self.assertEqual(len(expected_messages), len(received_messages))
         expected = {x[key]: x for x in expected_messages}
         received = {x[key]: x for x in received_messages}
+        self.assertEqual(len(expected_messages), len(expected),
+                         f"Expected messages for {entity} (from this file) "
+                         f"have duplicate {key} keys")
+        self.assertEqual(len(received_messages), len(received),
+                         f"Received messages for {entity} (from .sql file) "
+                         f"have duplicate {key} keys")
         for expected_key, expected_val in expected.items():
             self.assertIn(expected_key, received)
             received_val = received[expected_key]
@@ -750,6 +756,14 @@ class IndexingTestCase(unittest.TestCase):
 
     def test_index_annotation(self):
         expected = [
+            {
+                '_store': '<ns0:annotation xmlns:ns0="http://musicbrainz.org/ns/mmd-2.0#" type="genre"><ns0:entity>1b50083b-1afa-4778-82c8-548b309af783</ns0:entity><ns0:name>dubstep</ns0:name><ns0:text>Genre annotation</ns0:text></ns0:annotation>',
+                'name': u'dubstep',
+                'text': u'Genre annotation',
+                'entity': '1b50083b-1afa-4778-82c8-548b309af783',
+                'type': 'genre',
+                'id': 5
+            },
             {
                 '_store': '<ns0:annotation xmlns:ns0="http://musicbrainz.org/ns/mmd-2.0#" type="artist"><ns0:entity>745c079d-374e-4436-9448-da92dedef3ce</ns0:entity><ns0:name>Test Artist</ns0:name><ns0:text>Test annotation 1</ns0:text></ns0:annotation>',
                 'name': u'Test Artist',
