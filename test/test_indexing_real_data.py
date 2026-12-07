@@ -53,6 +53,12 @@ class IndexingTestCase(unittest.TestCase):
         self.assertEqual(len(expected_messages), len(received_messages))
         expected = {x[key]: x for x in expected_messages}
         received = {x[key]: x for x in received_messages}
+        self.assertEqual(len(expected_messages), len(expected),
+                         f"Expected messages for {entity} (from this file) "
+                         f"have duplicate {key} keys")
+        self.assertEqual(len(received_messages), len(received),
+                         f"Received messages for {entity} (from .sql file) "
+                         f"have duplicate {key} keys")
         for expected_key, expected_val in expected.items():
             self.assertIn(expected_key, received)
             received_val = received[expected_key]
