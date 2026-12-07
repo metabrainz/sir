@@ -667,8 +667,7 @@ def convert_release_from_track(obj):
     return release
 
 
-def convert_release_group_simple(obj, include_releases=False,
-                                 include_type=True):
+def convert_release_group_simple(obj, include_type=True):
     """
     :type obj: :class:`mbdata.models.ReleaseGroup`
     :param bool include_type: whether to convert the primary and secondary
@@ -685,9 +684,6 @@ def convert_release_group_simple(obj, include_releases=False,
     if include_type and len(obj.secondary_types) > 0:
         rg.set_secondary_type_list(
             convert_secondary_type_list(obj.secondary_types))
-
-    if include_releases:
-        rg.set_release_list(convert_release_list_for_release_groups(obj.releases))
 
     if obj.comment:
         rg.set_disambiguation(obj.comment)
