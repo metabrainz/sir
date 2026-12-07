@@ -1,5 +1,6 @@
 import unittest
 import xml.etree.ElementTree as ElementTree
+from unittest import mock
 
 from mbdata.models import (
     Artist,
@@ -14,6 +15,7 @@ from mbdata.models import (
     ReleasePackaging,
 )
 from mbdata.types import PartialDate
+from sir.wscompat import convert
 from sir.wscompat.convert import (
     convert_gender,
     convert_isni_list,
@@ -298,3 +300,23 @@ class SortRelationsTest(unittest.TestCase):
         ]
         self.assertEqual([3, 5, 2, 4, 1],
                          [l.id for l in sort_relations(links)])
+
+
+class SortedUrlRelationListsTest(unittest.TestCase):
+    """Relationships of URLs are sorted like other relationships."""
+
+    def test_url_relation_lists_sort_relations(self):
+        converters = [
+            convert.convert_event_relation_list,
+            convert.convert_instrument_relation_list,
+            convert.convert_label_relation_list,
+            convert.convert_release_group_relation_list,
+            convert.convert_series_relation_list,
+            convert.convert_work_relation_list,
+        ]
+        for converter in converters:
+            with self.subTest(converter=converter.__name__):
+                with mock.patch.object(convert, "sort_relations",
+                                       return_value=[]) as sort:
+                    converter([])
+                sort.assert_called_once_with([])
