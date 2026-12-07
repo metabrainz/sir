@@ -347,7 +347,7 @@ def convert_recording_simple(obj):
     return recording
 
 
-def convert_recording_others_relation(obj):
+def convert_recording_relation(obj):
     """
     :type obj: :class:`mbdata.models.LinkRecordingWork` or
                :class:`mbdata.models.LinkRecordingURL`
@@ -358,13 +358,13 @@ def convert_recording_others_relation(obj):
     return relation
 
 
-def convert_recording_others_relation_list(obj):
+def convert_recording_relation_list(obj):
     """
     :type obj: :class:`[mbdata.models.LinkRecordingWork]` or
                :class:`[mbdata.models.LinkRecordingURL]`
     """
     relation_list = models.relation_list(target_type="recording")
-    [relation_list.add_relation(convert_recording_others_relation(r))
+    [relation_list.add_relation(convert_recording_relation(r))
      for r in sort_relations(obj)]
     return relation_list
 
@@ -1371,7 +1371,7 @@ def convert_url(obj):
     if obj.place_links:
         url.add_relation_list(convert_place_relation_list(obj.place_links))
     if obj.recording_links:
-        url.add_relation_list(convert_recording_others_relation_list(obj.recording_links))
+        url.add_relation_list(convert_recording_relation_list(obj.recording_links))
     if obj.release_group_links:
         url.add_relation_list(convert_release_group_relation_list(obj.release_group_links))
     if obj.release_links:
@@ -1397,7 +1397,7 @@ def convert_work(obj):
         work.set_disambiguation(obj.comment)
     if obj.recording_links:
         work.add_relation_list(
-            convert_recording_others_relation_list(obj.recording_links))
+            convert_recording_relation_list(obj.recording_links))
     if obj.languages:
         work.set_language_list(convert_language_list(obj.languages))
         if len(obj.languages) == 1:
