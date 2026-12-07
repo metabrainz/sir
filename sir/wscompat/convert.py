@@ -173,7 +173,7 @@ def convert_area_for_release_event(obj):
     return area
 
 
-def convert_area_relation(obj):
+def convert_area_area_relation(obj):
     """
     :type obj: :class:`mbdata.models.LinkAreaArea`
     """
@@ -195,12 +195,12 @@ def convert_area_others_relation(obj):
     return relation
 
 
-def convert_area_relation_list(obj):
+def convert_area_area_relation_list(obj):
     """
     :type obj: :class:`[mbdata.models.LinkAreaArea]`
     """
     relations = models.relation_list(target_type="area")
-    [relations.add_relation(convert_area_relation(a)) for a in sort_relations(obj)]
+    [relations.add_relation(convert_area_area_relation(a)) for a in sort_relations(obj)]
     return relations
 
 
@@ -846,7 +846,7 @@ def convert_area(obj):
         area.set_iso_3166_3_code_list(
             convert_iso_3166_3_code_list(obj.iso_3166_3_codes))
     if len(obj.area_links):
-        area.add_relation_list(convert_area_relation_list(obj.area_links))
+        area.add_relation_list(convert_area_area_relation_list(obj.area_links))
     # DefAreaElementInner are XMLRootElements, so store each area in a 1-element
     # arealist
     arealist.add_area(area)
