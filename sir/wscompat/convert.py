@@ -1135,8 +1135,10 @@ def convert_recording(obj):
     """
     :type obj: :class:`sir.schema.modelext.CustomRecording`
     """
+    artist_credit = convert_artist_credit(obj.artist_credit,
+                                          include_aliases=False)
     recording = models.recording(id=str(obj.gid), title=obj.name,
-                                 artist_credit=convert_artist_credit(obj.artist_credit))  # noqa
+                                 artist_credit=artist_credit)
 
     if obj.comment:
         recording.set_disambiguation(obj.comment)
