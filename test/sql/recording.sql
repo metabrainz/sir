@@ -1,5 +1,7 @@
 INSERT INTO artist (id, gid, name, sort_name)
     VALUES (1, '945c079d-374e-4436-9448-da92dedef3cf', 'Artist', 'Artist');
+INSERT INTO artist_alias (id, artist, name, sort_name, locale, primary_for_locale)
+    VALUES (1, 1, 'Artiste', 'Artiste', 'fr', TRUE);
 
 INSERT INTO artist_credit (id, name, artist_count, gid)
     VALUES (1, 'Artist', 1, '949a7fd5-fe73-3e8f-922e-01ff4ca958f7');
