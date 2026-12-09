@@ -1237,7 +1237,9 @@ def convert_release_group(obj):
     """
     :type obj: :class:`sir.schema.modelext.CustomReleaseGroup`
     """
-    rg = models.release_group(artist_credit=convert_artist_credit(obj.artist_credit),  # noqa
+    artist_credit = convert_artist_credit(obj.artist_credit,
+                                          include_aliases=False)
+    rg = models.release_group(artist_credit=artist_credit,
                               release_list=convert_release_list_for_release_groups(obj.releases),  # noqa
                               id=str(obj.gid), title=obj.name)
     if obj.comment:
