@@ -231,6 +231,7 @@ SearchGenre = E(modelext.CustomGenre, [
     F("alias", "aliases.name"),
     F("comment", "comment"),
     F("genre", "name"),
+    F("sortname", "aliases.sort_name"),
 ],
     1.5,
     convert.convert_genre,

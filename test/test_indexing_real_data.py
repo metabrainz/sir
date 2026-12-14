@@ -209,6 +209,7 @@ class IndexingTestCase(unittest.TestCase):
                 'alias': u'A Test Alias',
                 'mbid': '1b50083b-1afa-4778-82c8-548b309af783',
                 'genre': u'dubstep',
+                'sortname': u'A Test Alias',
             }
         ]
         self._test_index_entity("genre", expected)
