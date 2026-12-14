@@ -466,7 +466,7 @@ class IndexingTestCase(unittest.TestCase):
                 'rgid': '3b4faa80-72d9-11de-8a39-0800200c9a66',
                 'laid': '00a23bd0-72db-11de-8a39-0800200c9a66',
                 'release': u'Arrival',
-                'quality': u'normal',
+                'quality': u'high',
                 'primarytype': u'Album'
             },
             {
