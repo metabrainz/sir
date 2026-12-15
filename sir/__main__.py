@@ -216,7 +216,8 @@ def main():
         formatter = logging.Formatter(fmt="%(processName)s %(asctime)s  "
                                       "%(levelname)s: %(message)s")
     else:
-        formatter = logging.Formatter(fmt="%(asctime)s: %(message)s")
+        formatter = logging.Formatter(fmt="%(processName)s %(asctime)s: "
+                                      "%(message)s")
     loghandler.setFormatter(formatter)
     logger.addHandler(loghandler)
 
