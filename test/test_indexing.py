@@ -48,6 +48,20 @@ class SendDataToSolrTest(TestCase):
         self.solr_connection = mock.MagicMock()
         self.solr_connection.add = mock.MagicMock()
 
+    def test_logs_first_and_last_document_ids(self):
+        data = [{"mbid": "a"}, {"mbid": "b"}, {"mbid": "c"}]
+        with self.assertLogs("sir", "INFO") as logs:
+            send_data_to_solr(self.solr_connection, data)
+        self.assertIn("3 documents to Solr, from mbid a to c",
+                      logs.output[0])
+
+    def test_logs_first_and_last_internal_ids(self):
+        data = [{"id": 1}, {"id": 7}]
+        with self.assertLogs("sir", "INFO") as logs:
+            send_data_to_solr(self.solr_connection, data)
+        self.assertIn("2 documents to Solr, from id 1 to 7",
+                      logs.output[0])
+
     def test_normal_send(self):
         send_data_to_solr(self.solr_connection, [{"foo": "bar"}])
         expected = [mock.call([{"foo": "bar"}])]

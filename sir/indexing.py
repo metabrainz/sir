@@ -426,6 +426,14 @@ def queue_to_solr(queue, batch_size, entity_name):
     solr_connection.commit()
 
 
+def _document_key(document):
+    """
+    Return the name of the field identifying ``document``: ``mbid``, or
+    ``id`` for the documents without MBID (cdstub and tag).
+    """
+    return "mbid" if "mbid" in document else "id"
+
+
 def send_data_to_solr(solr_connection, data):
     """
     Sends ``data`` through ``solr_connection``.
@@ -434,6 +442,10 @@ def send_data_to_solr(solr_connection, data):
     :param [dict] data:
     :raises: :class:`solr:solr.SolrException`
     """
+    if data:
+        key = _document_key(data[0])
+        logger.info("Submitting %d documents to Solr, from %s %s to %s",
+                    len(data), key, data[0].get(key), data[-1].get(key))
     with sentry_sdk.new_scope() as scope:
         scope.set_extra("data", data)
         try:
