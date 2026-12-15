@@ -30,6 +30,8 @@ FAILED = multiprocessing.Value(c_bool, False)
 STOP = None
 _DB_RETRY_DELAYS = (2, 4, 8, 16, 32, 64)
 _SLEEP_SLICE = 0.5
+# Seconds between two progress messages while reindexing an entity type
+_PROGRESS_INTERVAL = 60
 
 
 def reindex(args):
@@ -38,7 +40,8 @@ def reindex(args):
 
     If no types are specified, all known entities will be reindexed.
 
-    :param args: A dictionary with a key named ``entities``.
+    :param args: A dictionary with ``entity_type`` and optional ``start_id``
+        (inclusive) and ``end_id`` (exclusive).
     :type args: dict
     """
 
@@ -61,7 +64,8 @@ def reindex(args):
         logger.error(exc)
         return
 
-    _multiprocessed_import(entities)
+    _multiprocessed_import(entities, start_id=args.get("start_id"),
+                           end_id=args.get("end_id"))
 
 
 def live_index(entities):
@@ -86,14 +90,15 @@ def live_index(entities):
         raise Exception('Post to Solr failed. Requeueing all pending messages for retry.')
 
 
-def _multiprocessed_import(entity_names, live=False, entities=None):
+def _multiprocessed_import(entity_names, live=False, entities=None,
+                           start_id=None, end_id=None):
     """
     Does the real work to import all entities with ``entity_name`` in multiple
     processes via the :mod:`multiprocessing` module.
 
     When ``live`` is True, it means, we are live indexing documents with ids in the
-    ``entities`` dict, otherwise it reindexes the entire table for entities in
-    ``entity_names``.
+    ``entities`` dict, otherwise it reindexes the requested ID range for each
+    entity type in ``entity_names``.
 
     :param entity_names:
     :type entity_names: [str]
@@ -145,17 +150,31 @@ def _multiprocessed_import(entity_names, live=False, entities=None):
                                                 entity_data_queue))
         else:
             with util.db_session_ctx(db_session) as session:
-                for bounds in querying.iter_bounds(session, SCHEMA[e].model,
-                                                   query_batch_size, importlimit):
+                for bounds in querying.iter_bounds(
+                    session, SCHEMA[e].model, query_batch_size, importlimit,
+                    start_id=start_id, end_id=end_id,
+                ):
                     args = (e, bounds, entity_data_queue)
                     index_function_args.append(args)
+            logger.info(_plan_message(e, [a[1] for a in index_function_args]))
 
+        total = len(index_function_args)
+        done = documents = 0
+        started = last_report = time.monotonic()
         try:
             results = pool.imap(indexer,
                                 index_function_args)
             for r in results:
                 if not PROCESS_FLAG.value:
                     raise SIR_EXIT
+                done += 1
+                documents += r or 0
+                now = time.monotonic()
+                if not live and (done == total or
+                                 now - last_report >= _PROGRESS_INTERVAL):
+                    logger.info(_progress_message(e, done, total, documents,
+                                                  now - started))
+                    last_report = now
         except SIR_EXIT:
             logger.info('Killing all worker processes.')
             entity_data_queue.put(STOP)
@@ -170,12 +189,47 @@ def _multiprocessed_import(entity_names, live=False, entities=None):
             logger.exception(exc)
             pool.terminate()
         else:
-            logger.log(DEBUG if live else INFO, "Successfully imported %s!", e)
+            logger.log(DEBUG if live else INFO,
+                       "Successfully imported %s: %d documents read in %d "
+                       "batches, in %.0f s", e, documents, done,
+                       time.monotonic() - started)
         entity_data_queue.put(STOP)
         for p in solr_processes:
             p.join()
     pool.close()
     pool.join()
+
+
+def _plan_message(entity_name, bounds):
+    """
+    Describe the batches planned for ``entity_name`` from their ``bounds``.
+
+    :param str entity_name:
+    :param [(int, int)] bounds: As returned by :func:`sir.querying.iter_bounds`.
+    :rtype: str
+    """
+    if not bounds:
+        return "%s: nothing to import" % entity_name
+    upper = bounds[-1][1]
+    end = "the end of the table" if upper is None else "%s (excluded)" % upper
+    return "%s: %d batches from id %s to %s" % (entity_name, len(bounds),
+                                                bounds[0][0], end)
+
+
+def _progress_message(entity_name, done, total, documents, elapsed):
+    """
+    Describe the progress of importing ``entity_name``.
+
+    :param str entity_name:
+    :param int done: Number of batches done.
+    :param int total: Number of batches planned.
+    :param int documents: Number of documents read from the database.
+    :param float elapsed: Seconds since the import of ``entity_name`` began.
+    :rtype: str
+    """
+    rate = documents / elapsed if elapsed > 0 else 0
+    return "%s: %d/%d batches done, %d documents read, %.0f documents/s" % (
+        entity_name, done, total, documents, rate)
 
 
 def _is_transient(exc):
@@ -261,13 +315,13 @@ def index_entity(session, entity_name, bounds, data_queue):
     :param Queue.Queue data_queue:
     """
     model = SCHEMA[entity_name].model
-    logger.debug("Importing %s %s", model, bounds)
+    logger.info("Importing %s with id in bounds %s", entity_name, bounds)
     lower_bound, upper_bound = bounds
     if upper_bound is not None:
         condition = and_(model.id >= lower_bound, model.id < upper_bound)
     else:
         condition = model.id >= lower_bound
-    _query_database(session, entity_name, condition, data_queue)
+    return _query_database(session, entity_name, condition, data_queue)
 
 
 def live_index_entity(session, entity_name, ids, data_queue):
@@ -282,10 +336,10 @@ def live_index_entity(session, entity_name, ids, data_queue):
     :param Queue.Queue data_queue:
     """
     if not PROCESS_FLAG.value:
-        return
+        return 0
     condition = and_(SCHEMA[entity_name].model.id.in_(ids))
     logger.debug("Importing %s new rows for entity %s", len(ids), entity_name)
-    _query_database(session, entity_name, condition, data_queue)
+    return _query_database(session, entity_name, condition, data_queue)
 
 
 def _query_database(session, entity_name, condition, data_queue):
@@ -311,7 +365,7 @@ def _query_database(session, entity_name, condition, data_queue):
         total_records = 0
         for row in query:
             if not PROCESS_FLAG.value:
-                return
+                return total_records
             try:
                 data_queue.put(row_converter(row))
             except ValueError:
@@ -330,6 +384,7 @@ def _query_database(session, entity_name, condition, data_queue):
             else:
                 total_records += 1
         logger.debug("Retrieved %s records in %s", total_records, model)
+        return total_records
 
 
 def queue_to_solr(queue, batch_size, entity_name):
@@ -367,8 +422,22 @@ def queue_to_solr(queue, batch_size, entity_name):
         return
     logger.debug("%s: Sending remaining data & stopping", solr_connection)
     send_data_to_solr(solr_connection, data)
-    logger.debug("Committing changes to Solr")
+    count += len(data)
+    logger.info("Sent %d documents to the %s core in total", count,
+                entity_name)
+    logger.info("Committing changes to the %s core", entity_name)
+    start = time.monotonic()
     solr_connection.commit()
+    logger.info("Committed changes to the %s core in %.1f s", entity_name,
+                time.monotonic() - start)
+
+
+def _document_key(document):
+    """
+    Return the name of the field identifying ``document``: ``mbid``, or
+    ``id`` for the documents without MBID (cdstub and tag).
+    """
+    return "mbid" if "mbid" in document else "id"
 
 
 def send_data_to_solr(solr_connection, data):
@@ -379,6 +448,10 @@ def send_data_to_solr(solr_connection, data):
     :param [dict] data:
     :raises: :class:`solr:solr.SolrException`
     """
+    if data:
+        key = _document_key(data[0])
+        logger.info("Submitting %d documents to Solr, from %s %s to %s",
+                    len(data), key, data[0].get(key), data[-1].get(key))
     with sentry_sdk.new_scope() as scope:
         scope.set_extra("data", data)
         try:

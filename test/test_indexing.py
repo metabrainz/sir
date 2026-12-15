@@ -12,6 +12,14 @@ from sir import config, indexing
 from sir.indexing import queue_to_solr, send_data_to_solr, FAILED
 
 
+class ReindexTest(TestCase):
+    @mock.patch("sir.indexing.util.check_solr_cores_version")
+    @mock.patch("sir.indexing._multiprocessed_import")
+    def test_id_range(self, mock_import, mock_check):
+        indexing.reindex({"entity_type": ["recording"], "start_id": 5, "end_id": 20})
+        mock_import.assert_called_once_with(["recording"], start_id=5, end_id=20)
+
+
 class QueueToSolrTest(TestCase):
     def setUp(self):
         self.queue = Queue()
@@ -35,10 +43,36 @@ class QueueToSolrTest(TestCase):
         mock_add.assert_called_once_with([{"foo": "bar"}])
         mock_commit.assert_called()
 
+    @mock.patch.object(requests.Session, "get")
+    @mock.patch.object(pysolr.Solr, "commit")
+    @mock.patch.object(pysolr.Solr, "add")
+    def test_logs_total_and_commit(self, mock_add, mock_commit, mock_get):
+        with self.assertLogs("sir", "INFO") as logs:
+            queue_to_solr(self.queue, 2, "test")
+        output = "\n".join(logs.output)
+        self.assertIn("Sent 1 documents to the test core in total", output)
+        self.assertIn("Committing changes to the test core", output)
+        self.assertRegex(output, r"Committed changes to the test core in [0-9.]+ s")
+
+
 class SendDataToSolrTest(TestCase):
     def setUp(self):
         self.solr_connection = mock.MagicMock()
         self.solr_connection.add = mock.MagicMock()
+
+    def test_logs_first_and_last_document_ids(self):
+        data = [{"mbid": "a"}, {"mbid": "b"}, {"mbid": "c"}]
+        with self.assertLogs("sir", "INFO") as logs:
+            send_data_to_solr(self.solr_connection, data)
+        self.assertIn("3 documents to Solr, from mbid a to c",
+                      logs.output[0])
+
+    def test_logs_first_and_last_internal_ids(self):
+        data = [{"id": 1}, {"id": 7}]
+        with self.assertLogs("sir", "INFO") as logs:
+            send_data_to_solr(self.solr_connection, data)
+        self.assertIn("2 documents to Solr, from id 1 to 7",
+                      logs.output[0])
 
     def test_normal_send(self):
         send_data_to_solr(self.solr_connection, [{"foo": "bar"}])
@@ -135,3 +169,24 @@ class InterruptibleSleepTest(TestCase):
             with self.assertRaises(indexing.SIR_EXIT):
                 indexing._sleep(60)
         sleep.assert_called_once()
+
+
+class ProgressMessagesTest(TestCase):
+    def test_plan(self):
+        self.assertEqual(
+            indexing._plan_message("work", [(1, 20), (20, 40), (40, None)]),
+            "work: 3 batches from id 1 to the end of the table")
+        self.assertEqual(
+            indexing._plan_message("work", [(5, 13), (13, 20)]),
+            "work: 2 batches from id 5 to 20 (excluded)")
+        self.assertEqual(indexing._plan_message("work", []),
+                         "work: nothing to import")
+
+    def test_progress(self):
+        self.assertEqual(
+            indexing._progress_message("work", 3, 12, 60000, 120.0),
+            "work: 3/12 batches done, 60000 documents read, 500 documents/s")
+        self.assertEqual(
+            indexing._progress_message("work", 0, 12, 0, 0.0),
+            "work: 0/12 batches done, 0 documents read, 0 documents/s")
+
