@@ -43,6 +43,18 @@ class QueueToSolrTest(TestCase):
         mock_add.assert_called_once_with([{"foo": "bar"}])
         mock_commit.assert_called()
 
+    @mock.patch.object(requests.Session, "get")
+    @mock.patch.object(pysolr.Solr, "commit")
+    @mock.patch.object(pysolr.Solr, "add")
+    def test_logs_total_and_commit(self, mock_add, mock_commit, mock_get):
+        with self.assertLogs("sir", "INFO") as logs:
+            queue_to_solr(self.queue, 2, "test")
+        output = "\n".join(logs.output)
+        self.assertIn("Sent 1 documents to the test core in total", output)
+        self.assertIn("Committing changes to the test core", output)
+        self.assertRegex(output, r"Committed changes to the test core in [0-9.]+ s")
+
+
 class SendDataToSolrTest(TestCase):
     def setUp(self):
         self.solr_connection = mock.MagicMock()

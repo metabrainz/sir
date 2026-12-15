@@ -422,8 +422,14 @@ def queue_to_solr(queue, batch_size, entity_name):
         return
     logger.debug("%s: Sending remaining data & stopping", solr_connection)
     send_data_to_solr(solr_connection, data)
-    logger.debug("Committing changes to Solr")
+    count += len(data)
+    logger.info("Sent %d documents to the %s core in total", count,
+                entity_name)
+    logger.info("Committing changes to the %s core", entity_name)
+    start = time.monotonic()
     solr_connection.commit()
+    logger.info("Committed changes to the %s core in %.1f s", entity_name,
+                time.monotonic() - start)
 
 
 def _document_key(document):
