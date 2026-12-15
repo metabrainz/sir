@@ -168,7 +168,8 @@ SearchEditor = E(models.Editor, [
     F("editor", "name")
 ],
     1.7,
-    convert.convert_editor
+    convert.convert_editor,
+    extraquery=queryext.load_indexed_editor_columns
 )
 
 SearchEvent = E(modelext.CustomEvent, [
