@@ -94,7 +94,10 @@ def iter_bounds(db_session, model, batch_size, importlimit,
     Return half-open ID ranges covering the selected rows in batches of
     ``batch_size``. A positive ``importlimit`` caps the number of selected
     rows. An upper bound of ``None`` means the batch runs to the end of the
-    table.
+    table: this happens for the last batch when neither ``end_id`` nor a
+    positive ``importlimit`` is given, so rows added to the table after
+    planning are covered too. With a positive ``importlimit``, the last
+    batch ends at most one past the highest ID found when planning.
 
     :param sqlalchemy.orm.session.Session db_session:
     :param model: A :ref:`declarative <sqla:declarative_toplevel>` class.

@@ -19,8 +19,15 @@ command line interface which provides several subcommands:
    Use ``--start-id`` to include IDs at or above a value and ``--end-id`` to
    exclude IDs at or above a value. Either bound can be used on its own.
    The range applies to each selected entity type, and ``importlimit`` counts
-   rows within that range. To reindex recordings starting at database ID
-   12345678::
+   rows within that range.
+
+   When neither ``--end-id`` nor ``importlimit`` is set, the last batch has
+   no upper bound, so rows added to the table while reindexing are indexed
+   too.
+   With ``importlimit``, the last batch stops after the highest ID found
+   when the batches are planned, so later rows are skipped.
+
+   To reindex recordings starting at database ID 12345678::
 
       python -m sir reindex --entity-type recording --start-id 12345678
 
