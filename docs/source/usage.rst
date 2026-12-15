@@ -31,6 +31,32 @@ command line interface which provides several subcommands:
 
       python -m sir reindex --entity-type recording --start-id 12345678
 
+   Each log message is prefixed with the name of the process which logged
+   it: ``MainProcess`` plans the batches and follows their progress,
+   ``ForkPoolWorker-N`` processes read batches from the database, and
+   ``Solr-N`` processes send documents to Solr. For each entity type, the
+   messages logged at the ``INFO`` level are:
+
+   * the plan, for example ``work: 13 batches from id 10 to the end of the
+     table``;
+   * the database ID bounds of each batch when it starts, for example
+     ``Importing work with id in bounds (10, 6210750)``;
+   * the size of each set of documents sent to Solr, with the MBID of its
+     first and last documents (their ``id`` for cdstub and tag);
+   * the progress at most every minute and when all batches are done, for
+     example ``work: 6/13 batches done, 120000 documents read, 2000
+     documents/s``, then the totals and the time taken;
+   * how many documents each ``Solr-N`` process sent, and its final commit.
+     The MusicBrainz Solr configuration ignores commits from clients and
+     relies on automatic commits instead, so the logged commit time is
+     short.
+
+   To resume an interrupted reindex, pass to ``--start-id`` the lower bound
+   of the earliest batch which may not have been completed. As batches are
+   read in parallel, this is not necessarily the last batch logged as
+   starting: going back a few batches is safe, as reindexing a document
+   replaces it.
+
 .. option:: setup
 
    This subcommand sets up the `sir` schema used to store messages.
