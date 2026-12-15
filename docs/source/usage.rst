@@ -11,6 +11,11 @@ command line interface which provides several subcommands:
    This subcommand allows reindexing data for specific or all entity types (see
    :ref:`import` for more information).
 
+   Intended for development and tests, the optional ``importlimit`` setting,
+   in the ``[sir]`` section of the configuration file, caps the number of rows
+   reindexed for each entity type, by ascending database ID. ``0``,
+   the default, means no limit. It doesn't apply to the ``live`` subcommand.
+
    Use ``--start-id`` to include IDs at or above a value and ``--end-id`` to
    exclude IDs at or above a value. Either bound can be used on its own.
    The range applies to each selected entity type, and ``importlimit`` counts
