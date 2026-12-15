@@ -30,6 +30,8 @@ FAILED = multiprocessing.Value(c_bool, False)
 STOP = None
 _DB_RETRY_DELAYS = (2, 4, 8, 16, 32, 64)
 _SLEEP_SLICE = 0.5
+# Seconds between two progress messages while reindexing an entity type
+_PROGRESS_INTERVAL = 60
 
 
 def reindex(args):
@@ -154,13 +156,25 @@ def _multiprocessed_import(entity_names, live=False, entities=None,
                 ):
                     args = (e, bounds, entity_data_queue)
                     index_function_args.append(args)
+            logger.info(_plan_message(e, [a[1] for a in index_function_args]))
 
+        total = len(index_function_args)
+        done = documents = 0
+        started = last_report = time.monotonic()
         try:
             results = pool.imap(indexer,
                                 index_function_args)
             for r in results:
                 if not PROCESS_FLAG.value:
                     raise SIR_EXIT
+                done += 1
+                documents += r or 0
+                now = time.monotonic()
+                if not live and (done == total or
+                                 now - last_report >= _PROGRESS_INTERVAL):
+                    logger.info(_progress_message(e, done, total, documents,
+                                                  now - started))
+                    last_report = now
         except SIR_EXIT:
             logger.info('Killing all worker processes.')
             entity_data_queue.put(STOP)
@@ -175,12 +189,47 @@ def _multiprocessed_import(entity_names, live=False, entities=None,
             logger.exception(exc)
             pool.terminate()
         else:
-            logger.log(DEBUG if live else INFO, "Successfully imported %s!", e)
+            logger.log(DEBUG if live else INFO,
+                       "Successfully imported %s: %d documents read in %d "
+                       "batches, in %.0f s", e, documents, done,
+                       time.monotonic() - started)
         entity_data_queue.put(STOP)
         for p in solr_processes:
             p.join()
     pool.close()
     pool.join()
+
+
+def _plan_message(entity_name, bounds):
+    """
+    Describe the batches planned for ``entity_name`` from their ``bounds``.
+
+    :param str entity_name:
+    :param [(int, int)] bounds: As returned by :func:`sir.querying.iter_bounds`.
+    :rtype: str
+    """
+    if not bounds:
+        return "%s: nothing to import" % entity_name
+    upper = bounds[-1][1]
+    end = "the end of the table" if upper is None else "%s (excluded)" % upper
+    return "%s: %d batches from id %s to %s" % (entity_name, len(bounds),
+                                                bounds[0][0], end)
+
+
+def _progress_message(entity_name, done, total, documents, elapsed):
+    """
+    Describe the progress of importing ``entity_name``.
+
+    :param str entity_name:
+    :param int done: Number of batches done.
+    :param int total: Number of batches planned.
+    :param int documents: Number of documents read from the database.
+    :param float elapsed: Seconds since the import of ``entity_name`` began.
+    :rtype: str
+    """
+    rate = documents / elapsed if elapsed > 0 else 0
+    return "%s: %d/%d batches done, %d documents read, %.0f documents/s" % (
+        entity_name, done, total, documents, rate)
 
 
 def _is_transient(exc):
@@ -272,7 +321,7 @@ def index_entity(session, entity_name, bounds, data_queue):
         condition = and_(model.id >= lower_bound, model.id < upper_bound)
     else:
         condition = model.id >= lower_bound
-    _query_database(session, entity_name, condition, data_queue)
+    return _query_database(session, entity_name, condition, data_queue)
 
 
 def live_index_entity(session, entity_name, ids, data_queue):
@@ -287,10 +336,10 @@ def live_index_entity(session, entity_name, ids, data_queue):
     :param Queue.Queue data_queue:
     """
     if not PROCESS_FLAG.value:
-        return
+        return 0
     condition = and_(SCHEMA[entity_name].model.id.in_(ids))
     logger.debug("Importing %s new rows for entity %s", len(ids), entity_name)
-    _query_database(session, entity_name, condition, data_queue)
+    return _query_database(session, entity_name, condition, data_queue)
 
 
 def _query_database(session, entity_name, condition, data_queue):
@@ -316,7 +365,7 @@ def _query_database(session, entity_name, condition, data_queue):
         total_records = 0
         for row in query:
             if not PROCESS_FLAG.value:
-                return
+                return total_records
             try:
                 data_queue.put(row_converter(row))
             except ValueError:
@@ -335,6 +384,7 @@ def _query_database(session, entity_name, condition, data_queue):
             else:
                 total_records += 1
         logger.debug("Retrieved %s records in %s", total_records, model)
+        return total_records
 
 
 def queue_to_solr(queue, batch_size, entity_name):

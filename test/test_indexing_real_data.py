@@ -43,12 +43,13 @@ class IndexingTestCase(unittest.TestCase):
         )
 
         queue = Queue()
-        index_entity(self.session, entity, bounds[0], queue)
+        read = index_entity(self.session, entity, bounds[0], queue)
 
         received_messages = []
         while not queue.empty():
             received_messages.append(queue.get_nowait())
         pprint(received_messages, indent=4)
+        self.assertEqual(read, len(received_messages))
 
         self.assertEqual(len(expected_messages), len(received_messages))
         expected = {x[key]: x for x in expected_messages}

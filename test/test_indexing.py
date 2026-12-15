@@ -143,3 +143,24 @@ class InterruptibleSleepTest(TestCase):
             with self.assertRaises(indexing.SIR_EXIT):
                 indexing._sleep(60)
         sleep.assert_called_once()
+
+
+class ProgressMessagesTest(TestCase):
+    def test_plan(self):
+        self.assertEqual(
+            indexing._plan_message("work", [(1, 20), (20, 40), (40, None)]),
+            "work: 3 batches from id 1 to the end of the table")
+        self.assertEqual(
+            indexing._plan_message("work", [(5, 13), (13, 20)]),
+            "work: 2 batches from id 5 to 20 (excluded)")
+        self.assertEqual(indexing._plan_message("work", []),
+                         "work: nothing to import")
+
+    def test_progress(self):
+        self.assertEqual(
+            indexing._progress_message("work", 3, 12, 60000, 120.0),
+            "work: 3/12 batches done, 60000 documents read, 500 documents/s")
+        self.assertEqual(
+            indexing._progress_message("work", 0, 12, 0, 0.0),
+            "work: 0/12 batches done, 0 documents read, 0 documents/s")
+
