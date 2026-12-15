@@ -198,6 +198,12 @@ class IndexingTestCase(unittest.TestCase):
                 '_store': '<ns0:editor xmlns:ns0="http://musicbrainz.org/ns/mmd-2.0#" id="3"><ns0:name>kuno</ns0:name><ns0:bio>donation check test user</ns0:bio></ns0:editor>',
                 'id': 3,
                 'editor': u'kuno'
+            },
+            {
+                'bio': u'out of range dates',
+                '_store': '<ns0:editor xmlns:ns0="http://musicbrainz.org/ns/mmd-2.0#" id="5"><ns0:name>far_future</ns0:name><ns0:bio>out of range dates</ns0:bio></ns0:editor>',
+                'id': 5,
+                'editor': u'far_future'
             }
         ]
         self._test_index_entity("editor", expected, key="id")

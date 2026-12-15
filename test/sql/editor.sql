@@ -43,3 +43,8 @@ INSERT INTO editor_collection_release (collection, release)
     VALUES (1, 1), (1, 2);
 
 INSERT INTO annotation (editor) VALUES (2); -- so Alice is not fully deleted
+
+-- Dates beyond year 9999 can't be represented in Python (SEARCH-775)
+INSERT INTO editor (id, name, password, bio, member_since, last_login_date, birth_date, ha1)
+    VALUES (5, 'far_future', '{CLEARTEXT}password', 'out of range dates',
+        '20000-01-01', '20000-01-01', '20000-01-01', 'aa550c5b01407ef1f3f0d16daf9ec3c8');
