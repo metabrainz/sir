@@ -315,7 +315,7 @@ def index_entity(session, entity_name, bounds, data_queue):
     :param Queue.Queue data_queue:
     """
     model = SCHEMA[entity_name].model
-    logger.debug("Importing %s %s", model, bounds)
+    logger.info("Importing %s with id in bounds %s", entity_name, bounds)
     lower_bound, upper_bound = bounds
     if upper_bound is not None:
         condition = and_(model.id >= lower_bound, model.id < upper_bound)
